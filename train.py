@@ -19,7 +19,7 @@ CALE_MASTI   = r"C:\Users\QUASAR\PycharmProjects\proiectAI_seminar\MMOTU\OTU_2d\
 
 IMG_SIZE     = 256
 BATCH_SIZE   = 8       # Micsoreaza la 4 daca ai RAM < 8GB
-NUM_EPOCHS   = 30      # 30 epoci = ~15-20 min pe GPU, ~2h pe CPU
+NUM_EPOCHS   = 4      # 30 epoci = ~15-20 min pe GPU, ~2h pe CPU
 LR           = 1e-3
 VAL_SPLIT    = 0.15    # 15% validare
 SAVE_DIR     = "checkpoints"
