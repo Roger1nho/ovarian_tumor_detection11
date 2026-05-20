@@ -8,12 +8,9 @@ import matplotlib.pyplot as plt
 
 from model import UNet
 
-# ──────────────────────────────────────────────
-# CONFIGURATIE
-# ──────────────────────────────────────────────
 MODEL_PATH  = "checkpoints/best_model.pth"
 IMG_SIZE    = 256
-THRESHOLD   = 0.5   # Prag pentru binarizarea mastii
+THRESHOLD   = 0.5
 # ──────────────────────────────────────────────
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -50,10 +47,8 @@ def predict(model, tensor, threshold=0.5):
 def overlay_mask(original_gray, mask_resized):
     """Suprapune masca rosie pe imaginea originala (pentru vizualizare)."""
     orig_color = cv2.cvtColor(original_gray, cv2.COLOR_GRAY2BGR)
-    # Redimensioneaza masca la dimensiunea originala
     h, w = original_gray.shape
     mask_full = cv2.resize(mask_resized, (w, h), interpolation=cv2.INTER_NEAREST)
-    # Zona rosie semitransparenta
     overlay = orig_color.copy()
     overlay[mask_full > 0] = [0, 0, 200]  # rosu
     result = cv2.addWeighted(orig_color, 0.6, overlay, 0.4, 0)
@@ -68,20 +63,17 @@ def analyze_image(image_path, model, save_dir=None):
     tensor, original, img_resized = preprocess(image_path, IMG_SIZE)
     mask, prob_map = predict(model, tensor, THRESHOLD)
 
-    # Calculeaza procentul de pixeli tumoare
     tumor_pixels = (mask > 0).sum()
     total_pixels = mask.size
     tumor_ratio = tumor_pixels / total_pixels
-    confidence = float(prob_map.max())  # probabilitatea maxima din imagine
+    confidence = float(prob_map.max())
 
-    has_tumor = tumor_ratio > 0.001  # minim 0.1% pixeli = tumora prezenta
+    has_tumor = tumor_ratio > 0.001
 
-    # Redimensioneaza masca la originalul imaginii
     h, w = original.shape
     mask_full = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
     overlay = overlay_mask(original, mask_full)
 
-    # Afisare
     fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
     axes[0].imshow(original, cmap='gray')
@@ -124,9 +116,6 @@ def analyze_image(image_path, model, save_dir=None):
     return has_tumor, confidence, mask_save_path
 
 
-# ──────────────────────────────────────────────
-# Evaluare batch pe un folder intreg
-# ──────────────────────────────────────────────
 def evaluate_folder(images_dir, masks_dir, model, num_samples=10):
     """Evalueaza modelul pe un set de imagini si afiseaza metrici."""
     from losses import dice_coefficient, iou_score
@@ -173,9 +162,6 @@ def evaluate_folder(images_dir, masks_dir, model, num_samples=10):
         print("Nu s-au putut evalua imagini.")
 
 
-# ──────────────────────────────────────────────
-# DEMO — ruleaza direct
-# ──────────────────────────────────────────────
 if __name__ == "__main__":
     import sys
 
@@ -187,15 +173,13 @@ if __name__ == "__main__":
     model = load_model(MODEL_PATH)
     print(f"Model incarcat din {MODEL_PATH}")
 
-    # Mod 1: o singura imagine
     if len(sys.argv) > 1:
         img_path = sys.argv[1]
         analyze_image(img_path, model, save_dir="rezultate")
 
-    # Mod 2: demo pe o imagine din dataset
     else:
-        CALE_IMAGINI = r"C:\Users\QUASAR\PycharmProjects\proiectAI_seminar\MMOTU\OTU_2d\images"
-        CALE_MASTI   = r"C:\Users\QUASAR\PycharmProjects\proiectAI_seminar\MMOTU\OTU_2d\annotations"
+        CALE_IMAGINI = r"dataset\OTU_2D\test\image"
+        CALE_MASTI = r"dataset\OTU_2D\test\label\black_write"
 
         imgs = sorted(os.listdir(CALE_IMAGINI))
         if imgs:

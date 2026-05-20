@@ -3,7 +3,7 @@ import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader, random_split
 import matplotlib
-matplotlib.use('Agg')  # fara GUI, salveaza direct fisiere
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 
@@ -11,17 +11,14 @@ from dataset import OvarianTumorDataset
 from model import UNet, count_parameters
 from losses import BCEDiceLoss, dice_coefficient, iou_score
 
-# ──────────────────────────────────────────────
-# CONFIGURATIE — modifica doar aceste linii
-# ──────────────────────────────────────────────
-CALE_IMAGINI = r"C:\Users\QUASAR\PycharmProjects\proiectAI_seminar\MMOTU\OTU_2d\images"
-CALE_MASTI   = r"C:\Users\QUASAR\PycharmProjects\proiectAI_seminar\MMOTU\OTU_2d\annotations"
+CALE_IMAGINI = r"dataset\OTU_2D\train\train_image"
+CALE_MASTI   = r"dataset\OTU_2D\train\train_label\label"
 
 IMG_SIZE     = 256
-BATCH_SIZE   = 8       # Micsoreaza la 4 daca ai RAM < 8GB
-NUM_EPOCHS   = 4      # 30 epoci = ~15-20 min pe GPU, ~2h pe CPU
+BATCH_SIZE   = 8
+NUM_EPOCHS   = 4
 LR           = 1e-3
-VAL_SPLIT    = 0.15    # 15% validare
+VAL_SPLIT    = 0.15
 SAVE_DIR     = "checkpoints"
 PLOT_DIR     = "plots"
 # ──────────────────────────────────────────────
@@ -91,9 +88,7 @@ def main():
     train_ds, val_ds = random_split(full_dataset, [train_size, val_size],
                                     generator=torch.Generator().manual_seed(42))
 
-    # Recreeaza train cu augmentare activa
     train_ds_aug = OvarianTumorDataset(CALE_IMAGINI, CALE_MASTI, IMG_SIZE, augment=True)
-    # Folosim doar indicii din split-ul de train
     from torch.utils.data import Subset
     train_ds_aug = Subset(train_ds_aug, train_ds.indices)
 
@@ -132,19 +127,16 @@ def main():
         print(f"  Loss:  train={tr_loss:.4f}  val={vl_loss:.4f}")
         print(f"  Dice:  train={tr_dice:.4f}  val={vl_dice:.4f}  IoU={vl_iou:.4f}")
 
-        # Salveaza cel mai bun model
         if vl_dice > best_val_dice:
             best_val_dice = vl_dice
             path = os.path.join(SAVE_DIR, "best_model.pth")
             torch.save(model.state_dict(), path)
             print(f"  ✓ Model salvat (best Dice: {best_val_dice:.4f})")
 
-        # Checkpoint la fiecare 10 epoci
         if epoch % 10 == 0:
             path = os.path.join(SAVE_DIR, f"epoch_{epoch}.pth")
             torch.save(model.state_dict(), path)
 
-    # Salveaza grafice
     save_plot(history['train_loss'], history['val_loss'], 'Loss', 'loss.png')
     save_plot(history['train_dice'], history['val_dice'], 'Dice', 'dice.png')
 

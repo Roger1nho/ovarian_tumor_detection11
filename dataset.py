@@ -11,10 +11,37 @@ class OvarianTumorDataset(Dataset):
         self.images_dir = images_dir
         self.masks_dir = masks_dir
         self.img_size = img_size
-        self.images = sorted([
+
+        valid_images = []
+        all_images = sorted([
             f for f in os.listdir(images_dir)
             if f.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp'))
         ])
+
+        for img_name in all_images:
+            base = os.path.splitext(img_name)[0]
+            mask_found = False
+
+            for ext in ['.PNG', '.png', '.jpg', '.JPG', '.bmp', '.BMP', '.tif']:
+                if os.path.exists(os.path.join(self.masks_dir, base + ext)):
+                    mask_found = True
+                    break
+
+            if not mask_found:
+                for ext in ['.PNG', '.png', '.bmp', '.BMP']:
+                    for suffix in ['_label', '_mask']:
+                        if os.path.exists(os.path.join(self.masks_dir, base + suffix + ext)):
+                            mask_found = True
+                            break
+
+            if mask_found:
+                valid_images.append(img_name)
+            else:
+                print(f"Ignoram {img_name} - Nu are masca in folderul label.")
+
+        self.images = valid_images
+        print(f"\nDataset curatat: Se vor folosi {len(self.images)} imagini valide.\n")
+        # --------------------------------------------------
 
         if augment:
             self.transform = A.Compose([
@@ -23,7 +50,6 @@ class OvarianTumorDataset(Dataset):
                 A.RandomRotate90(p=0.5),
                 A.ShiftScaleRotate(shift_limit=0.05, scale_limit=0.1, rotate_limit=15, p=0.5),
                 A.RandomBrightnessContrast(brightness_limit=0.2, contrast_limit=0.2, p=0.4),
-                A.GaussNoise(var_limit=(10, 50), p=0.3),
                 A.Normalize(mean=0.0, std=1.0),
                 ToTensorV2(),
             ])
@@ -41,13 +67,20 @@ class OvarianTumorDataset(Dataset):
         img_path = os.path.join(self.images_dir, img_name)
         base = os.path.splitext(img_name)[0]
 
-        # Cauta masca cu extensii posibile
         mask_path = None
-        for ext in ['.PNG', '.png', '.jpg', '.JPG']:
+        for ext in ['.PNG', '.png', '.jpg', '.JPG', '.bmp', '.BMP', '.tif']:
             candidate = os.path.join(self.masks_dir, base + ext)
             if os.path.exists(candidate):
                 mask_path = candidate
                 break
+
+        if mask_path is None:
+            for ext in ['.PNG', '.png', '.bmp', '.BMP']:
+                for suffix in ['_label', '_mask']:
+                    candidate = os.path.join(self.masks_dir, base + suffix + ext)
+                    if os.path.exists(candidate):
+                        mask_path = candidate
+                        break
 
         if mask_path is None:
             raise FileNotFoundError(f"Masca nu a fost gasita pentru: {img_name}")
@@ -55,18 +88,13 @@ class OvarianTumorDataset(Dataset):
         image = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
         mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
 
-        if image is None or mask is None:
-            raise ValueError(f"Nu s-a putut citi: {img_path} sau {mask_path}")
-
         image = cv2.resize(image, (self.img_size, self.img_size))
         mask = cv2.resize(mask, (self.img_size, self.img_size))
 
-        # Binarizam masca
         mask = (mask > 127).astype(np.float32)
 
-        # Albumentations asteapta HxW sau HxWxC
         augmented = self.transform(image=image, mask=mask)
-        image_t = augmented['image'].float()   # shape: (1, H, W) dupa ToTensorV2
-        mask_t = augmented['mask'].unsqueeze(0).float()  # (1, H, W)
+        image_t = augmented['image'].float()
+        mask_t = augmented['mask'].unsqueeze(0).float()
 
         return image_t, mask_t
